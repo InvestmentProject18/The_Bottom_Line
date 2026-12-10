@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-df1 = pd.read_csv('Data/Historical Income Tax Rates and Brackets, 1862-2025.csv',
+df1 = pd.read_csv('/home/chris/Projects/BottomLine/The_Bottom_Line/Data/Historical Income Tax Rates and Brackets, 1862-2025.csv',
                   na_values="NaN", nrows=7)
 
 
@@ -53,6 +53,36 @@ def revenue_objective(state):
     revenue_dev = abs(new_rev - baseline_revenue) / baseline_revenue
     rate_spread = max(state) - min(state)
     return -(rate_spread + 100.0 * revenue_dev)
+    #Maybe do Tax Returns
+    #
+    
+    #Survival Income = Income - Tax_Cost
+    #Income - Static
+    #Avg_SI = sum(Surival_Income) / N_Households
+def summarize_survival_income(state, poverty_line=25000.0):
+    survival_incomes = np.array([inc - tax_due(inc, state, lowers, uppers) for inc in incomes])
+    above_25k_pct = float(np.mean(survival_incomes >= poverty_line)) * 100.0
+    avg_survival = float(np.mean(survival_incomes))
+
+    new_rev = float(np.sum(incomes - survival_incomes))
+    rev_change_pct = (new_rev - baseline_revenue) / baseline_revenue * 100.0
+
+    print(f"Households at/above ${poverty_line:,.0f} after tax: {above_25k_pct:.2f}%")
+    print(f"Average survival income: ${avg_survival:,.2f}")
+    print(f"Total tax revenue change: {rev_change_pct:+.2f}%")
+
+def poverty_objective(state, poverty_line=25000.0):
+    survival_incomes = [inc - tax_due(inc, state, lowers, uppers) for inc in incomes]
+    new_rev = sum(inc - surv for inc, surv in zip(incomes, survival_incomes))
+
+    revenue_dev = abs(new_rev - baseline_revenue) / baseline_revenue
+    rate_spread = max(state) - min(state)
+    below_rate = sum(1 for surv in survival_incomes if surv < poverty_line) / len(survival_incomes)
+
+    return -(rate_spread + 100.0 * revenue_dev + 80.0 * below_rate)
+
+
+    
 
 
 class problem:
@@ -156,14 +186,14 @@ if __name__ == "__main__":
         initial_population.append(candidate)
 
     tax_problem = problem(
-        initial_population=initial_population,
-        objective_function=revenue_objective,
-        mutation_probability=MUTATION_PROB,
-        fitness_goal=FITNESS_GOAL,
-        gene_min=0.0,
-        gene_max=60.0,
-        rng=rng,
-    )
+    initial_population=initial_population,
+    objective_function=poverty_objective,
+    mutation_probability=MUTATION_PROB,
+    fitness_goal=FITNESS_GOAL,
+    gene_min=-20.0,
+    gene_max=60.0,
+    rng=rng,
+)
     result = genetic_algorithm(tax_problem, N_GENERATIONS)
 
     baseline_str = ", ".join(["{}%".format(round(r, 1)) for r in baseline_rates])
@@ -171,11 +201,8 @@ if __name__ == "__main__":
     print("Baseline rates:        " + baseline_str)
     print("Best candidate rates:  " + best_str)
 
-    base_spread = max(baseline_rates) - min(baseline_rates)
-    best_spread = max(result["best_member"]) - min(result["best_member"])
-    print("Spread: {} -> {} pp".format(round(base_spread, 2), round(best_spread, 2)))
+    print("Baseline")
+    summarize_survival_income(baseline_rates)
 
-    best_rev = sum(tax_due(inc, result["best_member"], lowers, uppers) for inc in incomes)
-    rev_pct = (best_rev - baseline_revenue) / baseline_revenue * 100
-    print("Revenue change: {:+.2f}%".format(rev_pct))
-
+    print("Best Candidate")
+    summarize_survival_income(result["best_member"])
