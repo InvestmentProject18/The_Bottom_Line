@@ -33,8 +33,10 @@ for i in range(len(lowers)):
 
 rng_data = np.random.default_rng(seed=42)
 N_HOUSEHOLDS = 5000
-incomes = rng_data.lognormal(mean=10.8, sigma=0.9, size=N_HOUSEHOLDS).astype(float)
 
+def income_gen(rng_data, N_HOUSEHOLDS, ) : 
+    incomes = rng_data.lognormal(mean=10.8, sigma=0.9, size=N_HOUSEHOLDS).astype(float)
+    #Either Automated R
 
 def tax_due(income, rates, lowers, uppers):
     """Progressive tax: sum of (rate * income_in_bracket) across all brackets."""
