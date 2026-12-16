@@ -33,7 +33,7 @@ for i in range(len(lowers)):
 
 rng_data = np.random.default_rng(seed=42)
 N_HOUSEHOLDS = 5000
-incomes = rng_data.lognormal(mean=10.8, sigma=0.9, size=N_HOUSEHOLDS).astype(float)
+incomes = rng_data.lognormal(mean=10, sigma=0.8, size=N_HOUSEHOLDS).astype(float)
 
 
 def tax_due(income, rates, lowers, uppers):
@@ -47,18 +47,16 @@ def tax_due(income, rates, lowers, uppers):
 
 
 baseline_revenue = sum(tax_due(inc, baseline_rates, lowers, uppers) for inc in incomes)
-
 def revenue_objective(state):
     new_rev = sum(tax_due(inc, state, lowers, uppers) for inc in incomes)
     revenue_dev = abs(new_rev - baseline_revenue) / baseline_revenue
     rate_spread = max(state) - min(state)
     return -(rate_spread + 100.0 * revenue_dev)
     #Maybe do Tax Returns
-    #
-    
     #Survival Income = Income - Tax_Cost
     #Income - Static
     #Avg_SI = sum(Surival_Income) / N_Households
+
 def summarize_survival_income(state, poverty_line=25000.0):
     survival_incomes = np.array([inc - tax_due(inc, state, lowers, uppers) for inc in incomes])
     above_25k_pct = float(np.mean(survival_incomes >= poverty_line)) * 100.0
@@ -66,7 +64,6 @@ def summarize_survival_income(state, poverty_line=25000.0):
 
     new_rev = float(np.sum(incomes - survival_incomes))
     rev_change_pct = (new_rev - baseline_revenue) / baseline_revenue * 100.0
-
     print(f"Households at/above ${poverty_line:,.0f} after tax: {above_25k_pct:.2f}%")
     print(f"Average survival income: ${avg_survival:,.2f}")
     print(f"Total tax revenue change: {rev_change_pct:+.2f}%")
@@ -77,9 +74,9 @@ def poverty_objective(state, poverty_line=25000.0):
 
     revenue_dev = abs(new_rev - baseline_revenue) / baseline_revenue
     rate_spread = max(state) - min(state)
-    below_rate = sum(1 for surv in survival_incomes if surv < poverty_line) / len(survival_incomes)
+    below_rate = sum(1 for surv in survival_incomes if surv > poverty_line) / len(survival_incomes)
 
-    return -(rate_spread + 100.0 * revenue_dev + 80.0 * below_rate)
+    return -(0.2 * rate_spread + 120.0 * revenue_dev - 500.0 * below_rate)
 
 
     
@@ -174,7 +171,7 @@ def genetic_algorithm(genetic_problem, num_generations):
 
 if __name__ == "__main__":
     POP_SIZE = 50
-    N_GENERATIONS = 80
+    N_GENERATIONS = 250
     MUTATION_PROB = 0.15
     FITNESS_GOAL = -1.0
 
