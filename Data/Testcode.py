@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-df1 = pd.read_csv('The_Bottom_Line/Data/Historical Income Tax Rates and Brackets, 1862-2025_LOCAL_1424.csv',
+df1 = pd.read_csv('/home/chris/Projects/BottomLine/The_Bottom_Line/Data/Historical Income Tax Rates and Brackets, 1862-2025_LOCAL_1424.csv',
                   na_values="NaN", nrows=7)
 
 
@@ -123,7 +123,7 @@ def poverty_objective(state, poverty_line=25000.0):
     rate_spread = max(state) - min(state)
     below_rate = sum(1 for surv in survival_incomes if surv > poverty_line) / len(survival_incomes)
 
-    return -(0.2 * rate_spread + 120.0 * revenue_dev - 500.0 * below_rate)
+    return -(120.0 * revenue_dev - 500.0 * below_rate -0.2 * rate_spread)
 
 
     
@@ -167,7 +167,7 @@ class problem:
         return child
 
 
-def genetic_algorithm(genetic_problem, num_generations, every = 10):
+def genetic_algorithm(genetic_problem, num_generations, every = 1):
     pop_size = len(genetic_problem.population)
     rng = genetic_problem.rng
 
@@ -221,7 +221,7 @@ def genetic_algorithm(genetic_problem, num_generations, every = 10):
 if __name__ == "__main__":
     POP_SIZE = 50
     N_GENERATIONS = 250
-    MUTATION_PROB = 0.15
+    MUTATION_PROB = 0.25
     FITNESS_GOAL = -1.0
 
     rng = np.random.default_rng(seed=123)
@@ -252,3 +252,7 @@ if __name__ == "__main__":
 
     print("Best Candidate")
     summarize_survival_income(result["best_member"])
+#Mutation Rate too low
+#Parent Splicing too low
+#Maybe not enough variation chances
+#Add Convergence Detection
