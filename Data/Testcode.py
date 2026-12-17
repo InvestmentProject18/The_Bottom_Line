@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-df1 = pd.read_csv('/home/chris/Projects/BottomLine/The_Bottom_Line/Data/Historical Income Tax Rates and Brackets, 1862-2025.csv',
+df1 = pd.read_csv('The_Bottom_Line/Data/Historical Income Tax Rates and Brackets, 1862-2025_LOCAL_1424.csv',
                   na_values="NaN", nrows=7)
 
 
@@ -33,7 +33,38 @@ for i in range(len(lowers)):
 
 rng_data = np.random.default_rng(seed=42)
 N_HOUSEHOLDS = 5000
-incomes = rng_data.lognormal(mean=10, sigma=0.8, size=N_HOUSEHOLDS).astype(float)
+
+def make_incomes(n=5000, mean=65000.0, std=None, income_range=None, seed=42):
+    rng = np.random.default_rng(seed)
+    choice = input("Press Enter for default, or type 'normal' or 'range': ").strip().lower()
+
+    if choice == "":
+        sigma = 0.9
+        target_mean = 40000.0
+        mu = np.log(target_mean) - 0.5 * (sigma ** 2)
+        return rng.lognormal(mean=mu, sigma=sigma, size=n)
+
+    if choice in ("range", "r"):
+        if income_range is None:
+            low_str = input("Min income (default 15000): ").strip()
+            high_str = input("Max income (default 200000): ").strip()
+            low = float(low_str) if low_str != "" else 15000.0
+            high = float(high_str) if high_str != "" else 200000.0
+        else:
+            low, high = income_range
+        return rng.uniform(low, high, size=n)
+
+    if choice in ("normal", "norm", "n", "std"):
+        mean_str = input(f"Mean income (default {mean}): ").strip()
+        std_str = input("Std dev (default = 25000): ").strip()
+        m = float(mean_str) if mean_str != "" else float(mean)
+        s = float(std_str) if std_str != "" else (25000.0 if std is None else float(std))
+        return np.maximum(0.0, rng.normal(m, s, size=n))
+
+    raise ValueError(f"Unknown option '{choice}'. Press Enter for default, or type 'normal' or 'range'.")
+
+
+incomes = make_incomes()
 
 
 def tax_due(income, rates, lowers, uppers):
@@ -67,6 +98,22 @@ def summarize_survival_income(state, poverty_line=25000.0):
     print(f"Households at/above ${poverty_line:,.0f} after tax: {above_25k_pct:.2f}%")
     print(f"Average survival income: ${avg_survival:,.2f}")
     print(f"Total tax revenue change: {rev_change_pct:+.2f}%")
+
+def print_progress(gen, total_gens, best_score, best_member, poverty_line=25000.0, every=10):
+    if best_member is None:
+        return
+    if gen % every != 0 and gen + 1 != total_gens:
+        return
+    taxes = [tax_due(inc, best_member, lowers, uppers) for inc in incomes]
+    new_rev = sum(taxes)
+    rev_pct = (new_rev - baseline_revenue) / baseline_revenue * 100.0
+    above_pct = (sum(1 for inc, t in zip(incomes, taxes) if inc - t >= poverty_line) / len(incomes)) * 100.0
+    rates_str = ", ".join(f"{r:.1f}%" for r in best_member)
+    print(
+        f"Gen {gen:3d}/{total_gens} | Best: {best_score:8.2f} | "
+        f"Rev Δ: {rev_pct:+6.2f}% | >=${poverty_line:,.0f}: {above_pct:5.1f}% | "
+        f"Rates: [{rates_str}]"
+    )
 
 def poverty_objective(state, poverty_line=25000.0):
     survival_incomes = [inc - tax_due(inc, state, lowers, uppers) for inc in incomes]
@@ -115,12 +162,12 @@ class problem:
     def mutate(self, child):
         if self.rng.uniform(0, 1) < self.mutation_probability:
             index = self.rng.integers(0, len(child))
-            new_value = self.rng.uniform(self.gene_min, self.gene_max)
-            child[index] = new_value
+            new_value = float(self.rng.uniform(self.gene_min, self.gene_max))
+            child[index] = max(0.0,new_value)
         return child
 
 
-def genetic_algorithm(genetic_problem, num_generations):
+def genetic_algorithm(genetic_problem, num_generations, every = 10):
     pop_size = len(genetic_problem.population)
     rng = genetic_problem.rng
 
@@ -143,6 +190,8 @@ def genetic_algorithm(genetic_problem, num_generations):
 
         history_best.append(best_score)
         history_avg.append(float(np.mean(scores)))
+
+        print_progress(gen, int(num_generations), best_score, best_member, every=every)
 
         if best_score >= genetic_problem.fitness_goal:
             generation_found = gen
@@ -186,7 +235,7 @@ if __name__ == "__main__":
     initial_population=initial_population,
     objective_function=poverty_objective,
     mutation_probability=MUTATION_PROB,
-    fitness_goal=FITNESS_GOAL,
+    fitness_goal=np.inf,
     gene_min=-20.0,
     gene_max=60.0,
     rng=rng,

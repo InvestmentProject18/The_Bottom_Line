@@ -24,3 +24,4 @@ rates = [10.0,12.0,22.0,24.0,32.0,35.0,37.0]
 
 
 def objectf(state) :
+    print
