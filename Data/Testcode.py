@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
+from pathlib import Path
 
-df1 = pd.read_csv('/home/chris/Projects/BottomLine/The_Bottom_Line/Data/Historical Income Tax Rates and Brackets, 1862-2025_LOCAL_1424.csv',
-                  na_values="NaN", nrows=7)
+script_dir = Path("HistoricalIncomeTaxRatesandBrackets,1862-2025_LOCAL_1424.csv").resolve().parent
+file_path = script_dir / "data" / "HistoricalIncomeTaxRatesandBrackets,1862-2025_LOCAL_1424.csv"
+df1 = pd.read_csv(file_path, na_values="NaN", nrows=7)
 
 
 RATE_COL = "Married Filing Jointly (Rates/Brackets)"
@@ -68,7 +70,6 @@ incomes = make_incomes()
 
 
 def tax_due(income, rates, lowers, uppers):
-    """Progressive tax: sum of (rate * income_in_bracket) across all brackets."""
     total = 0.0
     for rate, lo, hi in zip(rates, lowers, uppers):
         if income <= lo:
